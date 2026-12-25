@@ -1,0 +1,5 @@
+system,n_incidents,top1_accuracy_pct,top3_accuracy_pct,evidence_faithfulness_pct,avg_latency_sec,avg_tokens
+plain_llm,2,0.0,100.0,0.0,33.18,249.5
+vector_rag,2,100.0,100.0,100.0,35.07,356.5
+graph_rag,2,100.0,100.0,83.4,55.27,558.5
+multi_agent,2,100.0,100.0,100.0,90.54,721.0

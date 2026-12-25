@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment & Secrets
+.env
+
+# Vector Store (generated locally)
+data/chroma_db/
+
+# Large raw datasets (optional: remove if you commit small samples)
+data/raw/otel_demo/*
+data/raw/rcaeval/*
+!data/raw/otel_demo/.gitkeep
+!data/raw/rcaeval/.gitkeep
+
+# Results / IDE
+.vscode/
+.DS_Store
