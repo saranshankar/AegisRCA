@@ -15,6 +15,7 @@ def _collect_valid_ids(state: RCAState) -> Set[str]:
 def verifier_node(state: RCAState) -> Dict[str, Any]:
     """4. Strictly verifies that every claim cites >=1 real evidence ID and no fake IDs."""
     hypothesis = state.get("hypothesis", {}) or {}
+    hyp_status = str(hypothesis.get("status", "diagnosed")).strip().lower()
     root_cause = str(hypothesis.get("root_cause_service", "")).strip()
     claims = hypothesis.get("claims", [])
     retry_count = state.get("retry_count", 0)
@@ -23,7 +24,10 @@ def verifier_node(state: RCAState) -> Dict[str, Any]:
     valid_ids = _collect_valid_ids(state)
     issues = []
 
-    if not root_cause or root_cause.lower() == "unknown":
+    if hyp_status == "healthy":
+        if not isinstance(claims, list) or len(claims) == 0:
+            issues.append("Healthy verdict still requires at least one claim citing observed evidence IDs.")
+    elif not root_cause or root_cause.lower() == "unknown":
         issues.append("root_cause_service is missing or 'unknown'.")
 
     if not isinstance(claims, list) or len(claims) == 0:
@@ -75,10 +79,11 @@ def verifier_node(state: RCAState) -> Dict[str, Any]:
             result["proposed_action"] = "Manual investigation required (insufficient evidence)."
         return result
 
-    verified_hypothesis = {**hypothesis, "status": "diagnosed"}
+    final_status = "healthy" if hyp_status == "healthy" else "diagnosed"
+    verified_hypothesis = {**hypothesis, "status": final_status}
     return {
         "verified": True,
-        "status": "diagnosed",
+        "status": final_status,
         "hypothesis": verified_hypothesis,
         "verification_feedback": "Verified: all claims cite valid collected evidence IDs.",
     }

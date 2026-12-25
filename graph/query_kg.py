@@ -9,16 +9,38 @@ def _parse_ts(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
+def _edge_is_valid_at(data: Dict[str, Any], as_of_dt: Optional[datetime]) -> bool:
+    if as_of_dt is None:
+        return True
+    vf = data.get("valid_from")
+    vt = data.get("valid_to")
+    if vf:
+        try:
+            if _parse_ts(vf) > as_of_dt:
+                return False
+        except ValueError:
+            pass
+    if vt:
+        try:
+            if _parse_ts(vt) < as_of_dt:
+                return False
+        except ValueError:
+            pass
+    return True
+
+
 def get_downstream_services(
     kg: TemporalKnowledgeGraph,
     service: str,
     max_hops: int = settings.KG_MAX_HOPS,
+    as_of: Optional[str] = None,
 ) -> List[str]:
-    """Return services called by `service` (up to `max_hops`, default 2)."""
+    """Return services called by `service` (up to `max_hops`, default 2), respecting valid_from/valid_to."""
     start = f"svc:{service}"
     if start not in kg.graph:
         return []
 
+    as_of_dt = _parse_ts(as_of) if as_of else None
     visited = {start}
     frontier = [(start, 0)]
     results: List[str] = []
@@ -28,7 +50,11 @@ def get_downstream_services(
         if depth >= max_hops:
             continue
         for _, neighbor, data in kg.graph.out_edges(node, data=True):
-            if data.get("edge_type") == EdgeType.CALLS.value and neighbor not in visited:
+            if (
+                data.get("edge_type") == EdgeType.CALLS.value
+                and neighbor not in visited
+                and _edge_is_valid_at(data, as_of_dt)
+            ):
                 visited.add(neighbor)
                 results.append(kg.graph.nodes[neighbor]["name"])
                 frontier.append((neighbor, depth + 1))
@@ -40,12 +66,14 @@ def get_upstream_services(
     kg: TemporalKnowledgeGraph,
     service: str,
     max_hops: int = settings.KG_MAX_HOPS,
+    as_of: Optional[str] = None,
 ) -> List[str]:
-    """Return services that call `service` (up to `max_hops`, default 2)."""
+    """Return services that call `service` (up to `max_hops`, default 2), respecting valid_from/valid_to."""
     start = f"svc:{service}"
     if start not in kg.graph:
         return []
 
+    as_of_dt = _parse_ts(as_of) if as_of else None
     visited = {start}
     frontier = [(start, 0)]
     results: List[str] = []
@@ -55,7 +83,11 @@ def get_upstream_services(
         if depth >= max_hops:
             continue
         for caller, _, data in kg.graph.in_edges(node, data=True):
-            if data.get("edge_type") == EdgeType.CALLS.value and caller not in visited:
+            if (
+                data.get("edge_type") == EdgeType.CALLS.value
+                and caller not in visited
+                and _edge_is_valid_at(data, as_of_dt)
+            ):
                 visited.add(caller)
                 results.append(kg.graph.nodes[caller]["name"])
                 frontier.append((caller, depth + 1))
@@ -146,8 +178,8 @@ def build_graph_context(
     max_hops: int = settings.KG_MAX_HOPS,
 ) -> Dict[str, Any]:
     """Assemble full neighborhood + temporal context for a given alert."""
-    downstream = get_downstream_services(kg, alert_service, max_hops=max_hops)
-    upstream = get_upstream_services(kg, alert_service, max_hops=max_hops)
+    downstream = get_downstream_services(kg, alert_service, max_hops=max_hops, as_of=alert_timestamp)
+    upstream = get_upstream_services(kg, alert_service, max_hops=max_hops, as_of=alert_timestamp)
     scope = [alert_service] + downstream
 
     return {

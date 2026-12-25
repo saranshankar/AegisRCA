@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 import pandas as pd
 from config import settings
+from core.prompts import get_prompt_hashes
 from eval.metrics import aggregate_scores, score_prediction
 from rag.evidence import strip_ground_truth
 from rag.baseline_llm import run_plain_llm
@@ -99,6 +100,28 @@ def run_benchmark(
 
     df = pd.DataFrame(summary_rows)
     df.to_csv(out_csv, index=False)
+
+    # Record reproducibility metadata alongside evaluation output (NFR-06)
+    meta_path = out_csv.with_suffix(".metadata.json")
+    with open(meta_path, "w", encoding="utf-8") as mf:
+        json.dump(
+            {
+                "model_name": settings.MODEL_NAME,
+                "embedding_model": settings.EMBEDDING_MODEL,
+                "temperature": settings.LLM_TEMPERATURE,
+                "cost_per_1k_tokens_usd": settings.COST_PER_1K_TOKENS_USD,
+                "max_verify_retries": settings.MAX_VERIFY_RETRIES,
+                "max_tool_calls": settings.MAX_TOOL_CALLS,
+                "max_tokens_per_run": settings.MAX_TOKENS_PER_RUN,
+                "max_duration_s": settings.MAX_DURATION_S,
+                "kg_max_hops": settings.KG_MAX_HOPS,
+                "rag_top_k": settings.RAG_TOP_K,
+                "prompt_hashes": get_prompt_hashes(),
+                "n_incidents": len(active_incidents),
+            },
+            mf,
+            indent=2,
+        )
     return df
 
 
