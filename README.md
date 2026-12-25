@@ -1,69 +1,255 @@
 # IncidentGraph
 
-Finds the likely root cause of a software incident and shows the evidence for it.
+A multi-agent GraphRAG system that investigates software incidents across logs, metrics, traces, deployments, and past incidents — and proves every root-cause claim with verified evidence IDs.
 
-**Status:** working prototype · **Python:** 3.12 · **License:** not chosen yet
+**Status:** Core system complete (25+ offline unit tests passing; live 60-case benchmark awaiting RCAEval download & `nomic-embed-text` pull) · **Python:** 3.11 · **License:** not chosen yet
 
-## Contents
+## Table of Contents
 
-[Overview](#overview) · [Tech stack](#tech-stack) · [Structure](#folder-structure) · [Setup](#prerequisites-and-setup) · [Run](#installation-and-running) · [Usage](#usage) · [Testing](#testing-and-evaluation) · [Roadmap](#status-and-roadmap) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing-license-and-contact)
+- [Overview & Features](#overview--features)
+- [Architecture](#architecture)
+- [Tech Stack & Folder Structure](#tech-stack--folder-structure)
+- [Prerequisites & Environment Setup](#prerequisites--environment-setup)
+- [Installation & Running Locally](#installation--running-locally)
+- [Usage & Examples](#usage--examples)
+- [Testing & Evaluation](#testing--evaluation)
+- [Status, Limitations & Roadmap](#status-limitations--roadmap)
+- [Troubleshooting](#troubleshooting)
+- [Contributing, License & Contact](#contributing-license--contact)
 
-## Overview
+---
 
-When an application fails, engineers search logs, metrics and recent changes by hand. IncidentGraph gathers that evidence with a set of agents and ranks the suspected services. It is meant for on-call engineers and for learning agentic RAG.
+## Overview & Features
 
-- Follows service dependencies up to 2 hops
-- Runs log, metric and change agents in parallel
-- Rejects causes that cite missing or unrelated evidence
-- Works offline with rules (no AI) or with an LLM
-- Compares four diagnosis approaches
+When a microservice application fails, on-call engineers inspect logs, metrics, distributed traces, recent deployments, and past incidents by hand. **IncidentGraph** automates that investigation with a LangGraph multi-agent workflow, enforces strict evidence-ID verification, logs every step for replay, and requires human approval before any fix runs.
+
+Key capabilities:
+- **Idempotent Temporal Knowledge Graph** (`NetworkX` + optional `Neo4j` adapter): 6 PRD node types (`Service`, `Deployment`, `Alert`, `LogPattern`, `Incident`, `Runbook`), 6 edge types (`CALLS`, `CHANGED`, `FIRED_ON`, `EMITS`, `AFFECTED`, `DOCUMENTS`), `valid_from`/`valid_to`, 2-hop BFS traversal, and strict older-only past incident filtering.
+- **Hybrid Retrieval**: pure-Python `BM25Okapi` keyword search fused with persistent `ChromaDB` vector search (configured with `nomic-embed-text`) via Reciprocal Rank Fusion (RRF).
+- **Multi-Agent Workflow & Strict Verifier**: parallel log, metric, trace, and deployment/history agents feed a hypothesis agent and a verifier that rejects any claim with missing or fabricated evidence IDs (max 2 retries → `insufficient_evidence`).
+- **Safety & Hard Limits**: `<untrusted_telemetry>` prompt-injection escaping, tool retries (2×), hard caps on tool calls, tokens, and runtime (8 minutes), and human-only approval (`auto_executed: false`).
+- **Fair 4-Way Benchmark & Ablations**: compares `plain_llm`, `vector_rag`, `graph_rag`, and `multi_agent` on identical data sources with labels strictly separated from agent inputs, plus `without_verifier` and `without_graph` ablations and case-level bootstrap 95% confidence intervals.
+- **API & Web UI**: `FastAPI` REST endpoints + `Streamlit` UI with both **Live API** and zero-cost **Local Replay** modes.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  A[Alert] --> T[Triage: dependencies]
-  T --> L[Log agent]
-  T --> M[Metric agent]
-  T --> C[Change agent]
-  L --> H[Hypothesis]
+  A[Alert + Telemetry] --> T[Triage Agent<br/>2-hop KG scope]
+  T --> L[Log Agent<br/>BM25 + ChromaDB]
+  T --> M[Metric Agent]
+  T --> Tr[Trace Agent]
+  T --> D[Deploy & History Agent<br/>strictly older incidents]
+  L --> H[Hypothesis Agent<br/>untrusted-data framing]
   M --> H
-  C --> H
-  H --> V[Verifier]
+  Tr --> H
+  D --> H
+  H --> V[Strict Evidence-ID Verifier]
   V -->|rejected, max 2 retries| H
-  V --> R[Report]
-Tech stackAreaUsed nowPlannedBackendPython, FastAPI, PydanticFrontendStreamlitAgentsPlain Python workflowLangGraphRetrievalIn-memory TF-IDF and keywordspgvector embeddingsGraphIn-memory traversalNeo4j (writer exists, not connected)LLMAny OpenAI-compatible APIMLQLoRA script for Qwen3.5-4B (untested)Fine-tuned verifierServicesDocker Compose: Neo4j, PostgresFolder structurePlaintextbackend/app/    agents, api, core, graph, ingestion, rag, tools
-backend/tests/  API and verifier tests
-frontend/       Streamlit page
-ml/             data_prep, training, evaluation
-data/           cases (agent input), labels (answers)
-eval/           baselines, run_eval.py
-config/         app, model and collection settings
-scripts/        fault injection, dataset download
-docs/           product requirements (PRD)
-Prerequisites and setupPython 3.12 and Gitmake (on Windows, use WSL)Docker with Compose (only for Neo4j and Postgres; the sample does not need it)A GPU (only for fine-tuning)Copy .env.example to .env. Never commit .env.Code snippetLLM_API_KEY=
-LLM_MODEL=
-LLM_BASE_URL=            # leave empty for offline rules mode
-NEO4J_PASSWORD=change-me-123
-POSTGRES_PASSWORD=change-me-123
-Config fileControlsconfig/app.yamlretries, graph hopsconfig/collect.yamlPrometheus, Jaeger, metric queriesconfig/model.yamlfine-tuning settingsInstallation and runningBashgit clone <your-repository-url> incidentgraph
-cd incidentgraph
-python3.12 -m venv .venv
-source .venv/bin/activate
-cp .env.example .env
-make setup
-make db          # optional: starts Neo4j and Postgres
-make api         # terminal 1
-make ui          # terminal 2 (activate .venv first)
-ServiceAddressAPI docshttp://localhost:8000/docsWeb pagehttp://localhost:8501Neo4j browserhttp://localhost:7474UsageWeb page: choose INC-001, then select Investigate.API:Bashcurl http://localhost:8000/cases
-curl -X POST http://localhost:8000/incidents/INC-001
-In offline mode the top result is payment, with cited logs, a metric and a deployment.Collect a real case from the OpenTelemetry Demo (untested; check URLs, flag names and queries for your version). logs.jsonl needs one object per line with t (Unix seconds), service, level and msg, and must contain the logs from the fault period when the script finishes.Bashpython scripts/inject_fault.py \
-  --flags ../opentelemetry-demo/src/flagd/demo.flagd.json \
-  --flag paymentFailure --variant 100% \
-  --service payment --logs logs.jsonl
-Testing and evaluationBashmake test        # 3 tests
-make eval        # compares B1 LLM, B2 vector, B3 graph, Full
-make pipeline    # tests, evaluation, training pairs
-Results are saved to eval/results/summary.csv.LimitationsThe repository has only one made-up case. All four systems solve it, so the scores prove nothing about accuracy.Offline mode uses rules, not an LLM.The verifier checks evidence IDs and services, not whether the text is true.Planned data: RCAEval and injected demo faults. Both use injected faults, not production incidents.Status and roadmapWorks and tested: sample diagnosis, API tests, evaluation script, training-pair generation.Written but untested: web page, LLM mode, Neo4j writer, Docker Compose, data collection, download, fine-tuning, CI.Next steps[ ] Collect real demo cases[ ] Convert RCAEval into the case format[ ] Connect Neo4j, pgvector and LangGraph[ ] Add human approval, similar-incident search, cost tracking and run limits[ ] Generate verifier predictions for model comparison[ ] Add a demo GIF and measured resultsTroubleshootingProblemFixPort already in use (8000, 8501, 5432, 7474, 7687)Stop the other program or change the portNo module named ...Activate .venv, then run make setupLLM returns 401Check LLM_API_KEY and LLM_BASE_URLResults ignore your modelSet both the key and base URL, plus LLM_MODELNeo4j will not startSet a password of at least 8 characters in .env; check docker compose logs neo4j"No training pairs for train_systems"Expected until RCAEval cases are convertedWeb page cannot reach backendStart make api firstContributing, license and contactOpen an issue first for large changes. For a pull request, create a branch, run make test, and describe what changed.No license has been chosen. Add a LICENSE file (MIT is a common choice) before inviting reuse. Dataset and model licenses apply separately.Maintainer:  ·
-<ElicitationsGroup message="What would you like to do next?">
-  <Elicitation label="Adapt this exact README to D:\AI-RCA-System" query="Rewrite this exact README layout so every file path, command, tech stack row, and benchmark number matches my D:\AI-RCA-System repo."/>
-  <Elicitation label="Give me Git commands to push to GitHub" query="Give me the exact Git commands to initialize and push D:\AI-RCA-System to a new GitHub repository."/>
-</ElicitationsGroup>
+  V -->|verified or insufficient_evidence| G[Human Approval Gate<br/>nothing auto-executes]
+  G --> R[PRD JSON Report + JSONL Trace]
+```
+
+See [docs/PRD_CHANGES.md](docs/PRD_CHANGES.md) for PRD v1.1 implementation decisions (keeping LangGraph/Ollama/ChromaDB/NetworkX, adding BM25, dropping Postgres/pgvector, Neo4j adapter added in Phase 5, local JSONL tracing first).
+
+---
+
+## Tech Stack & Folder Structure
+
+| Layer | Technology |
+|---|---|
+| Language | Python 3.11 (pinned in `requirements.txt`) |
+| Agent Workflow | LangGraph (`1.3.6`) |
+| LLM & Embeddings | Ollama (`qwen2.5:3b-instruct` / `7b-instruct`, `nomic-embed-text`) |
+| Retrieval | Pure-Python BM25 + ChromaDB (`1.5.9`) with RRF |
+| Knowledge Graph | NetworkX (`3.6.1`, default) + optional Neo4j adapter (`graph/neo4j_store.py`) |
+| API & UI | FastAPI (`0.168.5`), Uvicorn (`0.58.0`), Streamlit (`1.69.0`), Pydantic (`2.14.4`) |
+| Evaluation & Plots | Pandas (`3.1.2`), NumPy (`2.4.6`), Matplotlib (`3.11.2`), PyArrow (`26.0.1`) |
+| Testing & CI | pytest (`9.2.0`), GitHub Actions (`.github/workflows/ci.yml`), Docker Compose |
+
+```text
+AI-RCA-System/
+├── agents/                 # LangGraph state, workflow, triage/log/metric/trace/deploy/hypothesis/verifier/human_gate
+├── api/                    # FastAPI app (main.py) & local JSON store (store.py)
+├── config/                 # settings.py (env-driven paths, models, limits)
+├── core/                   # schemas.py (PRD JSON), limits.py, tracing.py, prompts.py
+├── data/
+│   ├── raw/runbooks/       # 8 generic SRE Markdown runbooks
+│   └── processed/          # incidents.jsonl & separate labels.jsonl (plus dev/test splits)
+├── docs/                   # PRD_CHANGES.md (v1.1 overrides)
+├── eval/                   # metrics.py, stats.py (bootstrap CI), ablations.py, run_benchmark.py
+├── graph/                  # schema.py, build_kg.py, query_kg.py, neo4j_store.py
+├── rag/                    # evidence.py, vector_store.py, hybrid_search.py, baseline_*.py
+├── results/                # comparison_table.csv, raw_runs/, figures/ (traces/ & api_runs/ gitignored)
+├── scripts/                # prepare_data.py, collect_otel.py, fault_injector.py, convert_rcaeval.py,
+│                           # build_dataset.py, index_runbooks.py, plot_results.py
+├── tests/                  # test_phase1.py .. test_phase5.py
+├── ui/                     # Streamlit web interface (app.py)
+├── .github/workflows/      # ci.yml (runs pytest on push/PR)
+├── .env.example            # Copy to .env (never commit .env)
+├── Dockerfile
+├── docker-compose.yml      # Neo4j + FastAPI + Streamlit
+├── requirements.txt        # Exact pinned versions
+└── README.md
+```
+
+---
+
+## Prerequisites & Environment Setup
+
+- **Python 3.11** and **Git**
+- **Ollama** (for live LLM & embeddings): pull your models with:
+  ```powershell
+  ollama pull qwen2.5:3b-instruct
+  ollama pull nomic-embed-text
+  ```
+  *(On 7–8 GB RAM laptops, `qwen2.5:3b-instruct` fits comfortably in 4 GB VRAM and runs much faster than `7b`.)*
+- **Docker Desktop** (optional — only needed for `docker compose up` with Neo4j)
+
+Copy `.env.example` to `.env`:
+```powershell
+Copy-Item .env.example .env
+```
+Never commit `.env` (already listed in `.gitignore`).
+
+---
+
+## Installation & Running Locally
+
+```powershell
+git clone <your-repository-url> AI-RCA-System
+cd AI-RCA-System
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Start the FastAPI backend (Terminal 1):
+```powershell
+.\.venv\Scripts\uvicorn.exe api.main:app --reload --port 8000
+```
+
+Start the Streamlit UI (Terminal 2):
+```powershell
+.\.venv\Scripts\streamlit.exe run ui/app.py
+```
+
+| Service | URL |
+|---|---|
+| Streamlit UI | http://localhost:8501 |
+| FastAPI Docs | http://localhost:8000/docs |
+| Neo4j Browser *(Docker)* | http://localhost:7474 |
+
+Docker Compose *(optional)*:
+```powershell
+docker compose up --build
+```
+
+---
+
+## Usage & Examples
+
+### API workflow (PowerShell)
+```powershell
+# List available label-free cases
+Invoke-RestMethod http://localhost:8000/cases
+
+# Start an investigation (returns exact PRD report JSON)
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/incidents `
+  -ContentType "application/json" -Body '{"incident_id":"INC-001"}'
+
+# Fetch report, evidence map, and approval status
+Invoke-RestMethod http://localhost:8000/incidents/INC-001
+
+# Replay step-by-step agent trace
+Invoke-RestMethod http://localhost:8000/incidents/INC-001/steps
+
+# Record human approval (never executes automatically)
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/incidents/INC-001/approval `
+  -ContentType "application/json" -Body '{"decision":"approved","reviewer":"alice","note":"Verified evidence"}'
+```
+
+### Example PRD Report JSON format
+```json
+{
+  "incident_id": "INC-001",
+  "status": "diagnosed",
+  "causes": [
+    {
+      "rank": 1,
+      "service": "paymentservice",
+      "fault_type": "bad_config_deploy",
+      "confidence": 0.85,
+      "claims": [
+        {"text": "Timeout lowered to 50ms", "evidence_ids": ["dep-101", "log-2"]}
+      ]
+    }
+  ],
+  "suggested_action": "Rollback paymentservice timeout to 2000ms after human approval.",
+  "cost_usd": 0.0,
+  "duration_s": 0.0
+}
+```
+
+### Data Pipeline (RCAEval — recommended for laptops with <16 GB RAM)
+1. Download **RCAEval** (CC BY 4.0, RE2 + RE3 Parquet recommended via `huggingface.co/datasets/phamquiluan/RCAEval`).
+2. Convert & build the stratified **60-case split** (23 dev / 37 test):
+   ```powershell
+   .\.venv\Scripts\python.exe -m scripts.convert_rcaeval --input-dir data\raw\rcaeval
+   .\.venv\Scripts\python.exe -m scripts.build_dataset --cases-dir data\raw\rcaeval_converted\cases --labels-dir data\raw\rcaeval_converted\labels
+   .\.venv\Scripts\python.exe -m scripts.index_runbooks
+   ```
+
+---
+
+## Testing & Evaluation
+
+Run all automated tests (offline, deterministic):
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+Run the 4-way benchmark (requires Ollama running with `nomic-embed-text` pulled):
+```powershell
+.\.venv\Scripts\python.exe -m eval.run_benchmark
+.\.venv\Scripts\python.exe -m scripts.plot_results
+```
+
+Statistical evaluation helpers in `eval/stats.py` compute Top-1/Top-3 accuracy with **case-level bootstrap 95% confidence intervals**, fault-type accuracy, false alarm rate (healthy cases), grounded claim rate, median & p95 latency, average USD cost, and export a **50-claim human audit CSV** (`export_claim_audit_sample`).
+
+---
+
+## Status, Limitations & Roadmap
+
+### What is verified today
+- **Tested offline with `pytest`:** label separation, 2-hop KG + cycle safety, strict older-only past incidents, idempotent KG schema (`valid_from`/`valid_to`, all 6 node/edge types), Neo4j Cypher adapter (mock driver), persistent ChromaDB + `nomic-embed-text` wiring, BM25 + vector RRF hybrid search, strict evidence-ID verifier + `insufficient_evidence` exhaustion, hard limits & 2× tool retries, local JSONL step tracing & replay, prompt-injection containment, PRD JSON schema validation, FastAPI lifecycle & human approval (`auto_executed: false`), Streamlit syntax/helpers, OTel collector, safe `flagd` injector, RCAEval converter, stratified 23/37 dataset splitter, runbook loader/indexer, bootstrap stats, ablations, and matplotlib plotting.
+
+### What is UNTESTED / pending
+- **Live 60-case RCAEval benchmark:** RCAEval has not been downloaded yet; existing `results/comparison_table.csv` reflects only the earlier 2-case pre-fix run and **must not be cited on a resume**.
+- **Live Ollama run with `nomic-embed-text`:** `nomic-embed-text` is not pulled locally yet.
+- **Live Neo4j & Docker Compose stack:** written and mock-tested, not started against a running Neo4j container (7.34 GB RAM laptop).
+- **Live browser click-through** of Streamlit against live Ollama.
+- **Phase 6 (optional):** Verifier QLoRA fine-tuning (Qwen3.5-4B / Gemma 4 E4B) — intentionally deferred until all live MUST benchmarks complete.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Failed to embed/upsert ... nomic-embed-text` | Start Ollama and run `ollama pull nomic-embed-text` |
+| Slow inference / RAM pressure on 8 GB laptop | Switch `MODEL_NAME=qwen2.5:3b-instruct` in `.env` |
+| `Cannot reach FastAPI backend at http://localhost:8000` | Start `uvicorn api.main:app --reload --port 8000` first, or switch UI to **Local Replay** mode |
+| `Need 10 fault types with >= 5 runs each` | Download both RCAEval RE2 + RE3 suites before running `build_dataset.py` |
+| `NEO4J_PASSWORD environment variable is required` | Set `NEO4J_PASSWORD` (8+ chars) in `.env` |
+| Port 8000 / 8501 / 7474 / 7687 already in use | Stop the conflicting process or change the port |
+
+---
+
+## Contributing, License & Contact
+
+- **Contributing:** Open an issue first for major changes. Branch from `master`, ensure `pytest -v` passes, never commit `.env` or ground-truth labels inside case files, and never weaken tests.
+- **License:** Not chosen yet — add a `LICENSE` file (e.g., MIT) before inviting external reuse. Separate licenses apply to RCAEval (CC BY 4.0) and downloaded models.
+- **Maintainer:** `<your-name>` · `<your-email-or-github-profile>`

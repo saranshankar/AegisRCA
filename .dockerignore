@@ -1,0 +1,9 @@
+.venv/
+.git/
+__pycache__/
+*.py[cod]
+.env
+data/chroma_db/
+results/traces/
+results/api_runs/
+.pytest_cache/
