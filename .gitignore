@@ -13,8 +13,11 @@ data/chroma_db/
 # Large raw datasets (optional: remove if you commit small samples)
 data/raw/otel_demo/*
 data/raw/rcaeval/*
+data/raw/rcaeval_converted/*
 !data/raw/otel_demo/.gitkeep
 !data/raw/rcaeval/.gitkeep
+ml/models/
+.pip_cache/
 
 # Results / IDE
 results/traces/

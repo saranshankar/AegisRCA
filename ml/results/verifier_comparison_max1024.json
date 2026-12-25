@@ -1,0 +1,259 @@
+{
+  "model_name": "Qwen/Qwen2.5-0.5B-Instruct",
+  "adapter_dir": "ml\\models\\qwen25_05b_verifier_lora",
+  "dataset": "phamquiluan/RCAEval (RE2, CC BY 4.0) \u2014 250 real cases, shortcut-free pairs",
+  "train_systems": [
+    "online_boutique",
+    "sock_shop"
+  ],
+  "test_system_unseen": "train_ticket",
+  "n_train_pairs": 930,
+  "n_val_pairs": 150,
+  "n_test_pairs": 426,
+  "max_len": 1024,
+  "base": {
+    "tag": "base",
+    "n_test": 426,
+    "truncated_prompts": 0,
+    "accuracy_pct": 41.78,
+    "macro_f1_pct": 37.5,
+    "false_pass_rate_pct": 2.11,
+    "false_passes": 6,
+    "n_non_supported": 284,
+    "unparseable_count": 0,
+    "total_eval_seconds": 41.52,
+    "avg_latency_ms": 97.5,
+    "confusion_matrix_labels": [
+      "supported",
+      "not_supported",
+      "not_enough_information"
+    ],
+    "confusion_matrix": [
+      [
+        14,
+        79,
+        49
+      ],
+      [
+        6,
+        87,
+        49
+      ],
+      [
+        0,
+        65,
+        77
+      ]
+    ],
+    "per_class": {
+      "supported": {
+        "precision": 70.0,
+        "recall": 9.86,
+        "f1": 17.28,
+        "support": 142
+      },
+      "not_supported": {
+        "precision": 37.66,
+        "recall": 61.27,
+        "f1": 46.65,
+        "support": 142
+      },
+      "not_enough_information": {
+        "precision": 44.0,
+        "recall": 54.23,
+        "f1": 48.58,
+        "support": 142
+      }
+    },
+    "error_samples": [
+      {
+        "case": "re2tt_ts-order-service_mem_1",
+        "neg_kind": "wrong_service",
+        "true": "not_supported",
+        "pred": "not_enough_information",
+        "raw_output": "not_enough_information",
+        "claim": "After fault injection, ts-preserve-mongo mem increased from 264616243.2 to 798398802.019."
+      },
+      {
+        "case": "re2tt_ts-auth-service_delay_1",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Telemetry indicates ts-auth-service latency-90 increased from 0.254 to 0.932 after injection."
+      },
+      {
+        "case": "re2tt_ts-train-service_socket_1",
+        "neg_kind": "none",
+        "true": "supported",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Telemetry indicates ts-train-service latency-50 increased from 0.007 to 0.053 after injection."
+      },
+      {
+        "case": "re2tt_ts-auth-service_disk_3",
+        "neg_kind": "none",
+        "true": "supported",
+        "pred": "not_enough_information",
+        "raw_output": "not_enough_information",
+        "claim": "Telemetry shows ts-auth-service experienced a diskio shift (baseline 407281.817 to post-fault 10936350105.129)."
+      },
+      {
+        "case": "re2tt_ts-order-service_cpu_1",
+        "neg_kind": "wrong_service",
+        "true": "not_supported",
+        "pred": "not_enough_information",
+        "raw_output": "not_enough_information",
+        "claim": "Telemetry indicates ts-admin-route-service latency-50 increased from 0.01 to 0.036 after injection."
+      },
+      {
+        "case": "re2tt_ts-train-service_socket_2",
+        "neg_kind": "none",
+        "true": "supported",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Evidence confirms ts-train-service latency-90 increased by 0.075 relative to baseline 0.009."
+      },
+      {
+        "case": "re2tt_ts-order-service_disk_1",
+        "neg_kind": "none",
+        "true": "supported",
+        "pred": "not_enough_information",
+        "raw_output": "not_enough_information",
+        "claim": "Telemetry indicates ts-order-service cpu increased from 11.269 to 32.026 after injection."
+      },
+      {
+        "case": "re2tt_ts-route-service_delay_2",
+        "neg_kind": "none",
+        "true": "supported",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "After fault injection, ts-route-service latency-50 increased from 0.003 to 0.235."
+      }
+    ]
+  },
+  "finetuned": {
+    "tag": "finetuned_lora",
+    "n_test": 426,
+    "truncated_prompts": 0,
+    "accuracy_pct": 95.07,
+    "macro_f1_pct": 95.1,
+    "false_pass_rate_pct": 0.7,
+    "false_passes": 2,
+    "n_non_supported": 284,
+    "unparseable_count": 0,
+    "total_eval_seconds": 50.37,
+    "avg_latency_ms": 118.2,
+    "confusion_matrix_labels": [
+      "supported",
+      "not_supported",
+      "not_enough_information"
+    ],
+    "confusion_matrix": [
+      [
+        139,
+        3,
+        0
+      ],
+      [
+        2,
+        140,
+        0
+      ],
+      [
+        0,
+        16,
+        126
+      ]
+    ],
+    "per_class": {
+      "supported": {
+        "precision": 98.58,
+        "recall": 97.89,
+        "f1": 98.23,
+        "support": 142
+      },
+      "not_supported": {
+        "precision": 88.05,
+        "recall": 98.59,
+        "f1": 93.02,
+        "support": 142
+      },
+      "not_enough_information": {
+        "precision": 100.0,
+        "recall": 88.73,
+        "f1": 94.03,
+        "support": 142
+      }
+    },
+    "error_samples": [
+      {
+        "case": "re2tt_ts-train-service_loss_2",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "After fault injection, ts-train-service latency-90 increased from 0.009 to 0.184."
+      },
+      {
+        "case": "re2tt_ts-train-service_loss_3",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Evidence confirms ts-train-service latency-90 increased by 0.178 relative to baseline 0.009."
+      },
+      {
+        "case": "re2tt_ts-route-service_delay_1",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Evidence confirms ts-route-service latency-90 increased by 0.431 relative to baseline 0.008."
+      },
+      {
+        "case": "re2tt_ts-order-service_cpu_3",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Telemetry indicates ts-order-service latency-50 increased from 0.008 to 0.04 after injection."
+      },
+      {
+        "case": "re2tt_ts-order-service_cpu_3",
+        "neg_kind": "wrong_service",
+        "true": "not_supported",
+        "pred": "supported",
+        "raw_output": "supported",
+        "claim": "Telemetry indicates ts-ticketinfo-service latency-50 increased from 0.008 to 0.04 after injection."
+      },
+      {
+        "case": "re2tt_ts-route-service_delay_1",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Telemetry indicates ts-route-service latency-50 increased from 0.004 to 0.237 after injection."
+      },
+      {
+        "case": "re2tt_ts-route-service_delay_3",
+        "neg_kind": "missing_evidence",
+        "true": "not_enough_information",
+        "pred": "not_supported",
+        "raw_output": "not_supported",
+        "claim": "Evidence confirms ts-route-service latency-50 increased by 0.232 relative to baseline 0.003."
+      },
+      {
+        "case": "re2tt_ts-train-service_mem_2",
+        "neg_kind": "wrong_service",
+        "true": "not_supported",
+        "pred": "supported",
+        "raw_output": "supported",
+        "claim": "After fault injection, ts-travel-service mem increased from 256717317.689 to 774728557.714."
+      }
+    ]
+  },
+  "accuracy_delta_pct": 53.29,
+  "macro_f1_delta_pct": 57.6,
+  "false_pass_delta_pct": -1.41
+}

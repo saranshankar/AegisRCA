@@ -112,20 +112,38 @@ def _utc_iso(unix_ts: float) -> str:
 
 def _infer_system_name(case_dir: Path) -> str:
     text = str(case_dir).lower()
-    if "re2-ss" in text or "re1-ss" in text or "re3-ss" in text or "sock" in text:
+    if any(tok in text for tok in ("re2-ss", "re1-ss", "re3-ss", "re2ss", "re1ss", "re3ss", "sock")):
         return "sock_shop"
-    if "re2-tt" in text or "re1-tt" in text or "re3-tt" in text or "train" in text:
+    if any(tok in text for tok in ("re2-tt", "re1-tt", "re3-tt", "re2tt", "re1tt", "re3tt", "train")):
         return "train_ticket"
     return "online_boutique"
 
 
 def _parse_case_label_from_path(case_dir: Path) -> Tuple[str, str]:
-    """Parse (root_cause_service, fault_type) from RCAEval path like `<svc>_<fault>/<run>`."""
-    folder = case_dir.parent.name if case_dir.name.isdigit() else case_dir.name
-    if "_" in folder:
-        svc, fault = folder.rsplit("_", 1)
+    """Parse (root_cause_service, fault_type) from either RCAEval layout.
+
+    Supports:
+      - Zenodo nested layout:  <svc>_<fault>/<run>
+      - HF flat layout:        re2ob_<svc>_<fault>_<run>
+    """
+    if case_dir.name.isdigit():
+        folder = case_dir.parent.name
+        if "_" in folder:
+            svc, fault = folder.rsplit("_", 1)
+            return svc.strip(), fault.strip().lower()
+        return folder.strip(), "unknown"
+
+    name = case_dir.name
+    parts = name.split("_")
+    if len(parts) >= 4 and parts[0].startswith(("re1", "re2", "re3")) and parts[-1].isdigit():
+        fault = parts[-2].strip().lower()
+        svc = "_".join(parts[1:-2]).strip()
+        return svc, fault
+
+    if "_" in name:
+        svc, fault = name.rsplit("_", 1)
         return svc.strip(), fault.strip().lower()
-    return folder.strip(), "unknown"
+    return name.strip(), "unknown"
 
 
 def _read_table(path: Path) -> Optional[pd.DataFrame]:

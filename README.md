@@ -221,17 +221,36 @@ Statistical evaluation helpers in `eval/stats.py` compute Top-1/Top-3 accuracy w
 
 ---
 
+## Verifier Fine-Tuning Results (Phase 6 — Real RCAEval RE2 Telemetry)
+
+Trained `Qwen/Qwen2.5-0.5B-Instruct` with **LoRA** (`r=16, alpha=32`, `2.16M` trainable params = `0.44%`, `bfloat16`, 3 epochs on RTX 3050 4 GB Laptop GPU) on **250 real RCAEval RE2 cases** (`metrics.parquet` + `logs.parquet`, CC BY 4.0) with a **strict system-level split**:
+- **Train:** `930` pairs (*Online Boutique* + *Sock Shop*)
+- **Val:** `150` pairs (held-out *OB + SS* cases)
+- **Test (100% unseen system):** `426` pairs (*Train Ticket*, balanced 142/142/142, `max_len=1024`, zero truncated prompts)
+
+| Model | Accuracy | Macro-F1 | False-Pass Rate *(lower is better)* | Unparseable | Avg Latency *(bs=8)* |
+|---|---:|---:|---:|---:|---:|
+| Base `Qwen/Qwen2.5-0.5B-Instruct` | `41.78%` | `37.50%` | `2.11%` (6/284) | `0` | `97.5 ms` |
+| **Fine-tuned LoRA** (`ml/models/qwen25_05b_verifier_lora`) | **`95.07%`** | **`95.10%`** | **`0.70%`** (2/284) | `0` | `118.2 ms` |
+| **Delta** | **`+53.29 pts`** | **`+57.60 pts`** | **`-1.41 pts` (3× fewer)** | — | — |
+
+Per-class test metrics (fine-tuned): `supported` F1 `98.23%`, `not_supported` F1 `93.02%`, `not_enough_information` F1 `94.03%`. Of 21 total errors (out of 426), 16 were conservative (`not_enough_information` → `not_supported`), 3 were `supported` → `not_supported`, and only **2 were false passes** (both `wrong_service` negatives).
+
+> **Honest caveat:** These pairs are template-constructed from real RCAEval RE2 telemetry (not free-form human-written production postmortems), and the faults were injected on testbed microservice apps. Full results JSON: [ml/results/verifier_comparison_max1024.json](ml/results/verifier_comparison_max1024.json).
+
+---
+
 ## Status, Limitations & Roadmap
 
 ### What is verified today
-- **Tested offline with `pytest`:** label separation, 2-hop KG + cycle safety, strict older-only past incidents, idempotent KG schema (`valid_from`/`valid_to`, all 6 node/edge types), Neo4j Cypher adapter (mock driver), persistent ChromaDB + `nomic-embed-text` wiring, BM25 + vector RRF hybrid search, strict evidence-ID verifier + `insufficient_evidence` exhaustion, hard limits & 2× tool retries, local JSONL step tracing & replay, prompt-injection containment, PRD JSON schema validation, FastAPI lifecycle & human approval (`auto_executed: false`), Streamlit syntax/helpers, OTel collector, safe `flagd` injector, RCAEval converter, stratified 23/37 dataset splitter, runbook loader/indexer, bootstrap stats, ablations, and matplotlib plotting.
+- **Tested offline with `pytest` (31/31 passing):** label separation, 2-hop KG + cycle safety, strict older-only past incidents, idempotent KG schema (`valid_from`/`valid_to`, all 6 node/edge types), Neo4j Cypher adapter (mock driver), persistent ChromaDB + `nomic-embed-text` wiring, BM25 + vector RRF hybrid search, strict evidence-ID verifier + `insufficient_evidence` exhaustion, hard limits & 2× tool retries, local JSONL step tracing & replay, prompt-injection containment, PRD JSON schema validation, FastAPI lifecycle & human approval (`auto_executed: false`), Streamlit syntax/helpers, OTel collector, safe `flagd` injector, RCAEval converter, stratified 23/37 dataset splitter, runbook loader/indexer, bootstrap stats, ablations, matplotlib plotting, and verifier label parser.
+- **Trained & measured on GPU:** `Qwen/Qwen2.5-0.5B-Instruct` LoRA verifier (`41.78%` → **`95.07%`** accuracy, **`0.70%`** false-pass rate on 426 unseen *Train Ticket* pairs).
 
 ### What is UNTESTED / pending
-- **Live 60-case RCAEval benchmark:** RCAEval has not been downloaded yet; existing `results/comparison_table.csv` reflects only the earlier 2-case pre-fix run and **must not be cited on a resume**.
-- **Live Ollama run with `nomic-embed-text`:** `nomic-embed-text` is not pulled locally yet.
+- **Live end-to-end 4-system Ollama benchmark** (requires `ollama pull nomic-embed-text` and running `eval/run_benchmark.py` on the real RCAEval cases); existing `results/comparison_table.csv` is still the old 2-case pre-fix run and **must not be cited on a resume**.
+- **Optional Qwen3.5-4B QLoRA scaling:** recipe provided in `ml/train_verifier_qwen35_4b_colab.py` for 16 GB+ Colab T4 GPUs.
 - **Live Neo4j & Docker Compose stack:** written and mock-tested, not started against a running Neo4j container (7.34 GB RAM laptop).
 - **Live browser click-through** of Streamlit against live Ollama.
-- **Phase 6 (optional):** Verifier QLoRA fine-tuning (Qwen3.5-4B / Gemma 4 E4B) — intentionally deferred until all live MUST benchmarks complete.
 
 ---
 

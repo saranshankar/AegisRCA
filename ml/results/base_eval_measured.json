@@ -1,0 +1,8 @@
+{
+  "tag": "base",
+  "n_test": 426,
+  "accuracy_pct": 22.54,
+  "macro_f1_pct": 28.38,
+  "false_pass_rate_pct": 1.76,
+  "unparseable_count": 218
+}

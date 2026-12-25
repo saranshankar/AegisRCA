@@ -1,0 +1,92 @@
+{
+  "model_name": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dataset": "phamquiluan/RCAEval (RE2 + RE3, CC BY 4.0)",
+  "train_systems": [
+    "online_boutique",
+    "sock_shop"
+  ],
+  "test_system_unseen": "train_ticket",
+  "n_train_pairs": 930,
+  "n_val_pairs": 150,
+  "n_test_pairs": 426,
+  "epochs": 3,
+  "learning_rate": 0.0002,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "train_loss": 0.071,
+  "train_seconds": 825.0,
+  "device": "cuda",
+  "base": {
+    "tag": "base",
+    "n_test": 426,
+    "accuracy_pct": 22.54,
+    "macro_f1_pct": 28.38,
+    "false_pass_rate_pct": 1.76,
+    "unparseable_count": 218
+  },
+  "finetuned": {
+    "tag": "finetuned_lora",
+    "n_test": 426,
+    "accuracy_pct": 43.43,
+    "macro_f1_pct": 52.86,
+    "false_pass_rate_pct": 0.35,
+    "false_passes": 1,
+    "n_non_supported": 284,
+    "unparseable_count": 224,
+    "median_latency_ms": 697.0,
+    "confusion_matrix_labels": [
+      "supported",
+      "not_supported",
+      "not_enough_information",
+      "unknown"
+    ],
+    "confusion_matrix": [
+      [
+        28,
+        2,
+        0,
+        112
+      ],
+      [
+        1,
+        29,
+        0,
+        112
+      ],
+      [
+        0,
+        14,
+        128,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "per_class": {
+      "supported": {
+        "precision": 96.55,
+        "recall": 19.72,
+        "f1": 32.75,
+        "support": 142
+      },
+      "not_supported": {
+        "precision": 64.44,
+        "recall": 20.42,
+        "f1": 31.02,
+        "support": 142
+      },
+      "not_enough_information": {
+        "precision": 100.0,
+        "recall": 90.14,
+        "f1": 94.81,
+        "support": 142
+      }
+    }
+  },
+  "accuracy_delta_pct": 20.89,
+  "false_pass_delta_pct": -1.41
+}

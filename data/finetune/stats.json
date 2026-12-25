@@ -1,0 +1,63 @@
+{
+  "source": "phamquiluan/RCAEval (RE2 + RE3, CC BY 4.0)",
+  "test_system_held_out": "tt",
+  "seed": 42,
+  "splits": {
+    "train": {
+      "count": 930,
+      "labels": {
+        "not_enough_information": 310,
+        "supported": 310,
+        "not_supported": 310
+      },
+      "systems": {
+        "ob": 468,
+        "ss": 462
+      },
+      "neg_kinds": {
+        "missing_evidence": 310,
+        "none": 310,
+        "wrong_direction": 104,
+        "wrong_service": 155,
+        "wrong_value": 51
+      }
+    },
+    "val": {
+      "count": 150,
+      "labels": {
+        "supported": 50,
+        "not_enough_information": 50,
+        "not_supported": 50
+      },
+      "systems": {
+        "ss": 78,
+        "ob": 72
+      },
+      "neg_kinds": {
+        "none": 50,
+        "missing_evidence": 50,
+        "wrong_value": 11,
+        "wrong_service": 25,
+        "wrong_direction": 14
+      }
+    },
+    "test": {
+      "count": 426,
+      "labels": {
+        "not_supported": 142,
+        "not_enough_information": 142,
+        "supported": 142
+      },
+      "systems": {
+        "tt": 426
+      },
+      "neg_kinds": {
+        "wrong_service": 71,
+        "missing_evidence": 142,
+        "none": 142,
+        "wrong_value": 26,
+        "wrong_direction": 45
+      }
+    }
+  }
+}
