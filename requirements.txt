@@ -15,6 +15,7 @@ pydantic==2.14.4
 python-dotenv==1.2.4
 pandas==3.1.2
 numpy==2.4.6
+requests==2.34.2
 
 # Evaluation & Visualization
 matplotlib==3.11.2
