@@ -14,6 +14,7 @@ RAW_DATA_DIR = DATA_DIR / "raw"
 RUNBOOKS_DIR = RAW_DATA_DIR / "runbooks"
 PROCESSED_DIR = DATA_DIR / "processed"
 INCIDENTS_FILE = PROCESSED_DIR / "incidents.jsonl"
+LABELS_FILE = PROCESSED_DIR / "labels.jsonl"
 CHROMA_DB_DIR = DATA_DIR / "chroma_db"
 
 # Results Paths
@@ -36,3 +37,4 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 MAX_VERIFY_RETRIES = int(os.getenv("MAX_VERIFY_RETRIES", "2"))
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "5"))
 TEMP_WINDOW_MINUTES = int(os.getenv("TEMP_WINDOW_MINUTES", "15"))
+KG_MAX_HOPS = int(os.getenv("KG_MAX_HOPS", "2"))

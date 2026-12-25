@@ -1,20 +1,23 @@
-# Core Multi-Agent & LLM
-langgraph>=0.2.0
-langchain>=0.3.0
-langchain-core>=0.3.0
-langchain-ollama>=0.2.0
+# Core Multi-Agent & LLM (pinned to verified .venv versions)
+langgraph==1.3.6
+langchain==1.7.1
+langchain-core==1.9.6
+langchain-ollama==1.2.0
 
 # Vector Store (RAG)
-chromadb>=0.5.0
+chromadb==1.5.9
 
 # Temporal Knowledge Graph
-networkx>=3.3
+networkx==3.6.1
 
 # Data, Validation & Config
-pydantic>=2.7.0
-python-dotenv>=1.0.1
-pandas>=2.2.0
-numpy>=1.26.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+pandas==3.1.2
+numpy==2.4.6
 
 # Evaluation & Visualization
-matplotlib>=3.9.0
+matplotlib==3.11.2
+
+# Testing
+pytest==9.2.0

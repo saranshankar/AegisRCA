@@ -1,0 +1,2 @@
+{"incident_id":"INC-001","ground_truth":{"root_cause_service":"paymentservice","fault_type":"bad_config_deploy","evidence":"dep-101 reduced paymentservice outbound timeout to 50ms at 10:10:00Z, causing DEADLINE_EXCEEDED"}}
+{"incident_id":"INC-002","ground_truth":{"root_cause_service":"recommendationservice","fault_type":"cpu_saturation_deploy","evidence":"dep-201 introduced uncached recursive loop at 11:22:00Z spiking CPU to 98%"}}

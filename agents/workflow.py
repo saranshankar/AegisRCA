@@ -1,29 +1,35 @@
 import time
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from langgraph.graph import END, START, StateGraph
 from config import settings
+from rag.baseline_llm import extract_cited_ids
+from rag.evidence import strip_ground_truth
+from rag.vector_store import VectorStore
 from agents.state import RCAState
 from agents.triage_agent import triage_node
-from agents.log_agent import log_agent_node
+from agents.log_agent import make_log_agent_node
 from agents.metric_agent import metric_agent_node
 from agents.trace_agent import trace_agent_node
 from agents.deploy_agent import deploy_agent_node
-from agents.hypothesis_agent import hypothesis_node
+from agents.hypothesis_agent import make_hypothesis_node
 from agents.verifier_agent import route_after_verification, verifier_node
 from agents.human_gate import human_gate_node
 
 
-def build_rca_workflow():
+def build_rca_workflow(
+    llm: Optional[Any] = None,
+    vector_store: Optional[VectorStore] = None,
+):
     """Compile the full multi-agent LangGraph workflow."""
     graph = StateGraph(RCAState)
 
     # Nodes
     graph.add_node("triage", triage_node)
-    graph.add_node("log_agent", log_agent_node)
+    graph.add_node("log_agent", make_log_agent_node(vector_store=vector_store))
     graph.add_node("metric_agent", metric_agent_node)
     graph.add_node("trace_agent", trace_agent_node)
     graph.add_node("deploy_agent", deploy_agent_node)
-    graph.add_node("hypothesis", hypothesis_node)
+    graph.add_node("hypothesis", make_hypothesis_node(llm=llm))
     graph.add_node("verifier", verifier_node)
     graph.add_node("human_gate", human_gate_node)
 
@@ -42,7 +48,7 @@ def build_rca_workflow():
     graph.add_edge("trace_agent", "hypothesis")
     graph.add_edge("deploy_agent", "hypothesis")
 
-    # 4. Hypothesis -> Verifier -> (retry or Human Gate)
+    # 4. Hypothesis -> Verifier -> (retry up to max_retries or Human Gate)
     graph.add_edge("hypothesis", "verifier")
     graph.add_conditional_edges(
         "verifier",
@@ -62,11 +68,14 @@ def build_rca_workflow():
 def run_multi_agent(
     incident: Dict[str, Any],
     human_approved: bool | None = False,
+    llm: Optional[Any] = None,
+    vector_store: Optional[VectorStore] = None,
 ) -> Dict[str, Any]:
-    """System 4: Full LangGraph multi-agent RCA system."""
-    app = build_rca_workflow()
+    """System 4 (Full): LangGraph multi-agent RCA system with strict evidence-ID verifier."""
+    clean_inc = strip_ground_truth(incident)
+    app = build_rca_workflow(llm=llm, vector_store=vector_store)
     initial_state: RCAState = {
-        "incident": incident,
+        "incident": clean_inc,
         "retry_count": 0,
         "max_retries": settings.MAX_VERIFY_RETRIES,
         "human_approved": human_approved,
@@ -77,14 +86,18 @@ def run_multi_agent(
     final_state = app.invoke(initial_state)
     latency = round(time.perf_counter() - start, 3)
 
-    hypothesis = final_state.get("hypothesis", {})
+    hypothesis = final_state.get("hypothesis", {}) or {}
+    claims = hypothesis.get("claims", []) or []
     return {
+        "status": final_state.get("status", hypothesis.get("status", "insufficient_evidence")),
         "root_cause_service": hypothesis.get("root_cause_service", "unknown"),
         "top_3_services": hypothesis.get("top_3_services", []),
         "explanation": hypothesis.get("explanation", ""),
-        "evidence": hypothesis.get("evidence", []),
+        "claims": claims,
+        "evidence_ids": extract_cited_ids(hypothesis),
         "verified": final_state.get("verified", False),
-        "retries_used": final_state.get("retry_count", 0),
+        "retries_used": min(final_state.get("retry_count", 0), initial_state["max_retries"]),
+        "verification_feedback": final_state.get("verification_feedback", ""),
         "execution_status": final_state.get("execution_status", ""),
         "latency_sec": latency,
         "approx_tokens": final_state.get("total_tokens", 0),

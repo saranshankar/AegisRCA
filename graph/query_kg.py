@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+from config import settings
 from graph.build_kg import TemporalKnowledgeGraph
 from graph.schema import EdgeType, NodeType
 
@@ -11,14 +12,14 @@ def _parse_ts(ts: str) -> datetime:
 def get_downstream_services(
     kg: TemporalKnowledgeGraph,
     service: str,
-    max_hops: int = 3,
+    max_hops: int = settings.KG_MAX_HOPS,
 ) -> List[str]:
-    """Return services called by `service` (up to `max_hops`)."""
+    """Return services called by `service` (up to `max_hops`, default 2)."""
     start = f"svc:{service}"
     if start not in kg.graph:
         return []
 
-    visited = set()
+    visited = {start}
     frontier = [(start, 0)]
     results: List[str] = []
 
@@ -38,14 +39,14 @@ def get_downstream_services(
 def get_upstream_services(
     kg: TemporalKnowledgeGraph,
     service: str,
-    max_hops: int = 3,
+    max_hops: int = settings.KG_MAX_HOPS,
 ) -> List[str]:
-    """Return services that call `service` (up to `max_hops`)."""
+    """Return services that call `service` (up to `max_hops`, default 2)."""
     start = f"svc:{service}"
     if start not in kg.graph:
         return []
 
-    visited = set()
+    visited = {start}
     frontier = [(start, 0)]
     results: List[str] = []
 
@@ -101,8 +102,10 @@ def get_recent_deployments(
 def get_related_past_incidents(
     kg: TemporalKnowledgeGraph,
     services: List[str],
+    alert_timestamp: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Retrieve past incidents affecting any service in `services`."""
+    """Retrieve past incidents affecting `services` strictly older than `alert_timestamp`."""
+    alert_dt = _parse_ts(alert_timestamp) if alert_timestamp else None
     target_set = set(services)
     incidents: List[Dict[str, Any]] = []
 
@@ -111,16 +114,27 @@ def get_related_past_incidents(
             continue
         if data.get("service") not in target_set:
             continue
+        ts = data.get("timestamp")
+        if alert_dt is not None:
+            if not ts:
+                continue
+            try:
+                inc_dt = _parse_ts(ts)
+            except ValueError:
+                continue
+            if inc_dt >= alert_dt:
+                continue
         incidents.append(
             {
                 "id": node_id,
                 "service": data["service"],
-                "timestamp": data.get("timestamp"),
+                "timestamp": ts,
                 "root_cause": data.get("root_cause", ""),
                 "resolution": data.get("resolution", ""),
             }
         )
 
+    incidents.sort(key=lambda x: x.get("timestamp") or "", reverse=True)
     return incidents
 
 
@@ -129,10 +143,11 @@ def build_graph_context(
     alert_service: str,
     alert_timestamp: str,
     window_minutes: int = 15,
+    max_hops: int = settings.KG_MAX_HOPS,
 ) -> Dict[str, Any]:
     """Assemble full neighborhood + temporal context for a given alert."""
-    downstream = get_downstream_services(kg, alert_service)
-    upstream = get_upstream_services(kg, alert_service)
+    downstream = get_downstream_services(kg, alert_service, max_hops=max_hops)
+    upstream = get_upstream_services(kg, alert_service, max_hops=max_hops)
     scope = [alert_service] + downstream
 
     return {
@@ -141,5 +156,5 @@ def build_graph_context(
         "upstream_services": upstream,
         "downstream_services": downstream,
         "recent_deployments": get_recent_deployments(kg, scope, alert_timestamp, window_minutes),
-        "past_incidents": get_related_past_incidents(kg, scope),
+        "past_incidents": get_related_past_incidents(kg, scope, alert_timestamp=alert_timestamp),
     }
