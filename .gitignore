@@ -17,5 +17,7 @@ data/raw/rcaeval/*
 !data/raw/rcaeval/.gitkeep
 
 # Results / IDE
+results/traces/
+results/api_runs/
 .vscode/
 .DS_Store

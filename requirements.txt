@@ -10,11 +10,18 @@ chromadb==1.5.9
 # Temporal Knowledge Graph
 networkx==3.6.1
 
+# API & Web UI
+fastapi==0.168.5
+uvicorn==0.58.0
+streamlit==1.69.0
+httpx==0.29.0
+
 # Data, Validation & Config
 pydantic==2.14.4
 python-dotenv==1.2.4
 pandas==3.1.2
 numpy==2.4.6
+pyarrow==26.0.1
 requests==2.34.2
 
 # Evaluation & Visualization
