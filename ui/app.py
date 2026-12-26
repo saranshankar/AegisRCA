@@ -95,8 +95,10 @@ def render_report(
     if extra_meta and extra_meta.get("scored"):
         sc = extra_meta["scored"]
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Predicted Service", sc.get("pred_service", "unknown"))
-        m2.metric("Ground Truth", sc.get("true_service", "unknown"))
+        pred_svc = str(sc.get("pred_service", "unknown"))
+        true_svc = str(sc.get("true_service", "unknown"))
+        m1.metric("Predicted Service", pred_svc)
+        m2.metric("Ground Truth", true_svc)
         m3.metric("Top-1 / Top-3", f"{sc.get('top1_hit', 0)} / {sc.get('top3_hit', 0)}")
         m4.metric("Evidence Faithfulness", f"{sc.get('faithfulness', 0.0) * 100:.0f}%")
 
@@ -271,7 +273,7 @@ def main() -> None:
                 "duration_s": float(rec.get("latency_sec", 0.0)),
             }
             approval = {
-                "decision": "blocked (dry-run)" if "BLOCKED" in str(rec.get("execution_status", "")) else "pending"
+                "decision": "blocked" if "BLOCKED" in str(rec.get("execution_status", "")) else "pending"
             }
             render_report(
                 report=report,
@@ -307,9 +309,13 @@ def main() -> None:
             cases_resp = requests.get(f"{api_url.rstrip('/')}/cases", timeout=3)
             cases_resp.raise_for_status()
             cases = cases_resp.json().get("cases", [])
-        except Exception as exc:
-            st.warning(f"Local FastAPI backend not reachable at `{api_url}` ({exc}). Use the **Recorded Replay** tab above for zero-setup exploration!")
-            st.code("uvicorn api.main:app --reload --port 8000", language="bash")
+        except Exception:
+            st.info(
+                "**Live API Mode is for local runs only.** This hosted cloud demo runs in read-only "
+                "**Recorded Replay** mode so visitors never trigger compute or API charges.\n\n"
+                "To investigate incidents live on your own machine, start Ollama and the FastAPI backend:"
+            )
+            st.code("ollama pull qwen2.5:3b-instruct\nollama pull nomic-embed-text\nuvicorn api.main:app --reload --port 8000", language="bash")
             return
 
         if not cases:
