@@ -2,17 +2,20 @@
 
 A multi-agent GraphRAG system that investigates software incidents across logs, metrics, traces, deployments, and past incidents — and proves every root-cause claim with verified evidence IDs.
 
-**Status:** Core system complete (25+ offline unit tests passing; live 60-case benchmark awaiting RCAEval download & `nomic-embed-text` pull) · **Python:** 3.11 · **License:** not chosen yet
+**Status:** Complete portfolio release (`34/34` tests passing; fine-tuned LoRA verifier + live 4-system Ollama benchmark completed) · **Python:** 3.11 · **License:** [MIT](LICENSE)
 
 ## Table of Contents
 
 - [Overview & Features](#overview--features)
 - [Architecture](#architecture)
+- [Dataset](#dataset)
 - [Tech Stack & Folder Structure](#tech-stack--folder-structure)
 - [Prerequisites & Environment Setup](#prerequisites--environment-setup)
 - [Installation & Running Locally](#installation--running-locally)
 - [Usage & Examples](#usage--examples)
 - [Testing & Evaluation](#testing--evaluation)
+- [End-to-End 4-System Benchmark (Real RCAEval RE2-TT — Unseen System)](#end-to-end-4-system-benchmark-real-rcaeval-re2-tt--unseen-system)
+- [Verifier Fine-Tuning Results (Phase 6 — Real RCAEval RE2 Telemetry)](#verifier-fine-tuning-results-phase-6--real-rcaeval-re2-telemetry)
 - [Status, Limitations & Roadmap](#status-limitations--roadmap)
 - [Troubleshooting](#troubleshooting)
 - [Contributing, License & Contact](#contributing-license--contact)
@@ -53,6 +56,30 @@ flowchart LR
 ```
 
 See [docs/PRD_CHANGES.md](docs/PRD_CHANGES.md) for PRD v1.1 implementation decisions (keeping LangGraph/Ollama/ChromaDB/NetworkX, adding BM25, dropping Postgres/pgvector, Neo4j adapter added in Phase 5, local JSONL tracing first).
+
+---
+
+## Dataset
+
+This project uses the public **[RCAEval](https://github.com/phamquiluan/RCAEval)** microservice root-cause benchmark (Parquet release on **[Hugging Face: `phamquiluan/RCAEval`](https://huggingface.co/datasets/phamquiluan/RCAEval)**, licensed under **CC BY 4.0**).
+
+| Subset / Artifact | Systems | Cases / Pairs | Data Types Included | Used For |
+|---|---|---:|---|---|
+| **RCAEval RE2** *(downloaded locally, gitignored)* | Online Boutique (`90`), Sock Shop (`90`), Train Ticket (`70`) | **250** failure cases (`cpu`, `delay`, `disk`, `loss`, `mem`, `socket`) | `metrics.parquet`, `logs.parquet`, `inject_time.txt` | Preprocessing & evaluation |
+| **Verifier dataset** (`data/finetune/`) | Train/Val: OB + SS · **Test: TT (unseen)** | **1,506** balanced pairs (`930` train / `150` val / `426` test) | Claim + real metric/log snippets (`supported`, `not_supported`, `not_enough_information`) | Fine-tuning & testing LoRA verifier |
+| **Live 4-system benchmark** (`data/processed/rcaeval_bench_*.jsonl`) | Train Ticket (unseen, 4 services) | **14** cases (`12` faults × 6 types + `2` pre-fault healthy baselines) | Real metrics + logs (top 12 each) | End-to-end Ollama 4-system comparison |
+
+**Download & reproduce locally** *(raw Parquet files are not committed to Git)*:
+```powershell
+.\.venv\Scripts\python.exe -m ml.download_rcaeval --out-dir data\raw\rcaeval
+.\.venv\Scripts\python.exe -m ml.build_pairs --rcaeval-dir data\raw\rcaeval --out-dir data\finetune --test-system tt
+.\.venv\Scripts\python.exe -m scripts.build_live_bench
+```
+
+> **Honest dataset notes:**
+> - **No fabricated fields:** RCAEval RE2 does **not** contain deployment events or past incident archives; compact `traces.parquet` files were skipped for storage/speed, so `data_availability` explicitly marks traces, deployments, and past incidents as unavailable.
+> - **Injected testbed faults:** RCAEval uses real microservice telemetry from testbed apps with injected faults — not production customer incidents.
+> - **Zero leakage:** Labels are stored separately from agent inputs, and the LoRA verifier test split holds out the entire *Train Ticket* system so service names cannot be memorized.
 
 ---
 
@@ -119,8 +146,8 @@ Never commit `.env` (already listed in `.gitignore`).
 ## Installation & Running Locally
 
 ```powershell
-git clone <your-repository-url> AI-RCA-System
-cd AI-RCA-System
+git clone https://github.com/saranshankar/AegisRCA.git
+cd AegisRCA
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -136,11 +163,13 @@ Start the Streamlit UI (Terminal 2):
 .\.venv\Scripts\streamlit.exe run ui/app.py
 ```
 
-| Service | URL |
-|---|---|
-| Streamlit UI | http://localhost:8501 |
-| FastAPI Docs | http://localhost:8000/docs |
-| Neo4j Browser *(Docker)* | http://localhost:7474 |
+| Service | Local Address | Starts With |
+|---|---|---|
+| Streamlit UI | `http://localhost:8501` | `streamlit run ui/app.py` |
+| FastAPI Docs | `http://localhost:8000/docs` | `uvicorn api.main:app --reload --port 8000` |
+| Neo4j Browser *(optional)* | `http://localhost:7474` | `docker compose up --build` |
+
+> *Note: `localhost` addresses only open on **your own machine** after starting the corresponding local service above — they are not hosted public links.*
 
 Docker Compose *(optional)*:
 ```powershell
@@ -290,6 +319,6 @@ Per-class test metrics (fine-tuned): `supported` F1 `98.23%`, `not_supported` F1
 
 ## Contributing, License & Contact
 
-- **Contributing:** Open an issue first for major changes. Branch from `master`, ensure `pytest -v` passes, never commit `.env` or ground-truth labels inside case files, and never weaken tests.
-- **License:** Not chosen yet — add a `LICENSE` file (e.g., MIT) before inviting external reuse. Separate licenses apply to RCAEval (CC BY 4.0) and downloaded models.
-- **Maintainer:** `<your-name>` · `<your-email-or-github-profile>`
+- **Contributing:** Open an issue first for major changes. Branch from `main`, ensure `pytest -v` passes, never commit `.env` or ground-truth labels inside case files, and never weaken tests.
+- **License:** Distributed under the **[MIT License](LICENSE)** — © 2026 Saran S. Separate licenses apply to the [RCAEval](https://huggingface.co/datasets/phamquiluan/RCAEval) dataset (**CC BY 4.0**) and downloaded models (Qwen / Ollama).
+- **Maintainer:** Saran S · [github.com/saranshankar](https://github.com/saranshankar)
