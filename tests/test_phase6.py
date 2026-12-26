@@ -1,4 +1,4 @@
-from ml.train_verifier_lora import parse_label
+from ml.labels import parse_label
 
 
 def test_parse_label_handles_all_three_classes_and_unknown():

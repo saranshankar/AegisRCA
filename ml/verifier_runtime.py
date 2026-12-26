@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from config import settings
-from ml.train_verifier_lora import format_prompt, parse_label
+from ml.labels import format_prompt, parse_label
 
 
 class LoRAVerifier:
