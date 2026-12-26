@@ -48,6 +48,16 @@ def create_app(
     app.state.store = store or IncidentStore()
     app.state.runner = runner or (lambda inc: run_multi_agent(inc, human_approved=None, traces_dir=traces_dir))
 
+    @app.get("/")
+    def root() -> Dict[str, Any]:
+        return {
+            "service": "AegisRCA API",
+            "status": "ok",
+            "docs": "/docs",
+            "health": "/health",
+            "cases": "/cases",
+        }
+
     @app.get("/health")
     def health() -> Dict[str, Any]:
         return {
