@@ -1,0 +1,5 @@
+system,n_fault_cases,n_healthy_cases,n_total_runs,top1_accuracy_pct,top1_ci95_low,top1_ci95_high,top3_accuracy_pct,top3_ci95_low,top3_ci95_high,fault_type_accuracy_pct,false_alarm_rate_pct,grounded_claim_rate_pct,total_claims,valid_claims,median_latency_sec,p95_latency_sec,avg_cost_usd
+plain_llm,12,2,14,0.0,0.0,0.0,33.3,8.33,66.67,0.0,100.0,100.0,23,23,8.471,13.499,0.0
+vector_rag,12,2,14,0.0,0.0,0.0,33.3,8.33,66.67,0.0,100.0,85.7,28,24,9.977,19.497,0.0
+graph_rag,12,2,14,33.3,8.33,58.33,66.7,41.67,91.67,0.0,100.0,89.5,19,17,6.392,14.409,0.0
+multi_agent,12,2,14,33.3,8.33,58.33,41.7,16.67,66.67,0.0,100.0,100.0,14,14,9.822,27.555,0.0

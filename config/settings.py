@@ -45,3 +45,7 @@ TOOL_MAX_RETRIES = int(os.getenv("TOOL_MAX_RETRIES", "2"))    # NFR-02: retry fa
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "5"))
 TEMP_WINDOW_MINUTES = int(os.getenv("TEMP_WINDOW_MINUTES", "15"))
 KG_MAX_HOPS = int(os.getenv("KG_MAX_HOPS", "2"))
+
+# Optional hybrid semantic verifier (Phase 6 LoRA adapter)
+ENABLE_LORA_VERIFIER = os.getenv("ENABLE_LORA_VERIFIER", "false").lower() == "true"
+LORA_VERIFIER_DIR = BASE_DIR / "ml" / "models" / "qwen25_05b_verifier_lora"

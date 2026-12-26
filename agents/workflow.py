@@ -17,7 +17,7 @@ from agents.metric_agent import metric_agent_node
 from agents.trace_agent import trace_agent_node
 from agents.deploy_agent import deploy_agent_node
 from agents.hypothesis_agent import make_hypothesis_node
-from agents.verifier_agent import route_after_verification, verifier_node
+from agents.verifier_agent import make_verifier_node, route_after_verification, verifier_node
 from agents.human_gate import human_gate_node
 
 
@@ -26,6 +26,7 @@ def build_rca_workflow(
     vector_store: Optional[VectorStore] = None,
     budget: Optional[RunBudget] = None,
     tracer: Optional[StepTracer] = None,
+    semantic_verifier: Optional[Any] = None,
 ):
     """Compile the full multi-agent LangGraph workflow."""
     graph = StateGraph(RCAState)
@@ -54,7 +55,7 @@ def build_rca_workflow(
     graph.add_node("trace_agent", _traced("trace_agent", trace_agent_node))
     graph.add_node("deploy_agent", _traced("deploy_agent", deploy_agent_node))
     graph.add_node("hypothesis", make_hypothesis_node(llm=llm, budget=budget, tracer=tracer))
-    graph.add_node("verifier", _traced("verifier", verifier_node))
+    graph.add_node("verifier", _traced("verifier", make_verifier_node(semantic_verifier=semantic_verifier)))
     graph.add_node("human_gate", _traced("human_gate", human_gate_node))
 
     # 1. Start -> Triage
@@ -115,6 +116,7 @@ def run_multi_agent(
     budget: Optional[RunBudget] = None,
     traces_dir: Optional[Path] = None,
     save_trace: bool = True,
+    semantic_verifier: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """System 4 (Full): LangGraph multi-agent RCA system with limits, tracing, and PRD JSON output."""
     clean_inc = strip_ground_truth(incident)
@@ -136,6 +138,7 @@ def run_multi_agent(
         vector_store=vector_store,
         budget=active_budget,
         tracer=tracer,
+        semantic_verifier=semantic_verifier,
     )
     initial_state: RCAState = {
         "incident": clean_inc,

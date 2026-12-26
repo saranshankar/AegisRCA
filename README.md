@@ -221,6 +221,25 @@ Statistical evaluation helpers in `eval/stats.py` compute Top-1/Top-3 accuracy w
 
 ---
 
+## End-to-End 4-System Benchmark (Real RCAEval RE2-TT — Unseen System)
+
+Evaluated all 4 systems with **`qwen2.5:3b-instruct`** + **`nomic-embed-text`** (`temperature=0.0`, `num_predict=512`, `timeout=90s`) on **14 diverse real unseen *Train Ticket* cases** (`12` faults across `cpu`, `delay`, `disk`, `loss`, `mem`, `socket` and 4 services: `ts-auth-service`, `ts-order-service`, `ts-route-service`, `ts-train-service`, plus `2` pre-fault healthy baselines).
+
+| System | Top-1 (95% CI) | Top-3 (95% CI) | Grounded Claims | False Alarms | Median Lat | p95 Lat | Avg Cost |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `plain_llm` | `0.0%` (0.0–0.0) | `33.3%` (8.3–66.7) | `100.0%` (23/23) | `100.0%` (2/2) | `8.47s` | `13.50s` | `$0.00` |
+| `vector_rag` | `0.0%` (0.0–0.0) | `33.3%` (8.3–66.7) | `85.7%` (24/28) | `100.0%` (2/2) | `9.98s` | `19.50s` | `$0.00` |
+| **`graph_rag`** | **`33.3%`** (8.3–58.3) | **`66.7%`** (41.7–91.7) | `89.5%` (17/19) | `100.0%` (2/2) | **`6.39s`** | `14.41s` | `$0.00` |
+| **`multi_agent`** | **`33.3%`** (8.3–58.3) | `41.7%` (16.7–66.7) | **`100.0%`** (14/14) | `100.0%` (2/2) | `9.82s` | `27.56s` | `$0.00` |
+
+**Honest findings & what failed:**
+- **Where the Knowledge Graph won:** Adding 2-hop dependency scoping lifted Top-1 from `0.0%` → **`33.3%`** (+33.3 pts) and `graph_rag` doubled Top-3 from `33.3%` → **`66.7%`**.
+- **Where `multi_agent` won vs. lost:** The verifier loop reached **`100.0%` (`14/14`) exact evidence-ID grounding** (vs `89.5%` for `graph_rag` and `85.7%` for `vector_rag`), but lost to `graph_rag` on Top-3 (`41.7%` vs `66.7%`) and latency (`9.82s` vs `6.39s` median; `27.56s` vs `14.41s` p95).
+- **What failed across all systems:** `100%` false alarm rate on the 2 healthy baselines (`qwen2.5:3b-instruct` always named a faulty service), `0.0%` fault-type exact-match accuracy (taxonomy/prompt mismatch), and `0/3` on `ts-train-service` (missing from the static `RCAEVAL_TOPOLOGIES["train_ticket"]` map). Wide 95% CIs reflect the small `n=12` fault sample.
+- Charts: [accuracy_comparison.png](results/figures/accuracy_comparison.png) · [latency_comparison.png](results/figures/latency_comparison.png) · Raw CSV: [rcaeval_live_comparison.csv](results/rcaeval_live_comparison.csv) · Metadata: [rcaeval_live_comparison.metadata.json](results/rcaeval_live_comparison.metadata.json).
+
+---
+
 ## Verifier Fine-Tuning Results (Phase 6 — Real RCAEval RE2 Telemetry)
 
 Trained `Qwen/Qwen2.5-0.5B-Instruct` with **LoRA** (`r=16, alpha=32`, `2.16M` trainable params = `0.44%`, `bfloat16`, 3 epochs on RTX 3050 4 GB Laptop GPU) on **250 real RCAEval RE2 cases** (`metrics.parquet` + `logs.parquet`, CC BY 4.0) with a **strict system-level split**:
@@ -243,14 +262,16 @@ Per-class test metrics (fine-tuned): `supported` F1 `98.23%`, `not_supported` F1
 ## Status, Limitations & Roadmap
 
 ### What is verified today
-- **Tested offline with `pytest` (31/31 passing):** label separation, 2-hop KG + cycle safety, strict older-only past incidents, idempotent KG schema (`valid_from`/`valid_to`, all 6 node/edge types), Neo4j Cypher adapter (mock driver), persistent ChromaDB + `nomic-embed-text` wiring, BM25 + vector RRF hybrid search, strict evidence-ID verifier + `insufficient_evidence` exhaustion, hard limits & 2× tool retries, local JSONL step tracing & replay, prompt-injection containment, PRD JSON schema validation, FastAPI lifecycle & human approval (`auto_executed: false`), Streamlit syntax/helpers, OTel collector, safe `flagd` injector, RCAEval converter, stratified 23/37 dataset splitter, runbook loader/indexer, bootstrap stats, ablations, matplotlib plotting, and verifier label parser.
-- **Trained & measured on GPU:** `Qwen/Qwen2.5-0.5B-Instruct` LoRA verifier (`41.78%` → **`95.07%`** accuracy, **`0.70%`** false-pass rate on 426 unseen *Train Ticket* pairs).
+- **Tested offline with `pytest` (34/34 passing):** label separation, 2-hop KG + cycle safety, strict older-only past incidents, idempotent KG schema (`valid_from`/`valid_to`, all 6 node/edge types), Neo4j Cypher adapter (mock driver), persistent ChromaDB + `nomic-embed-text` wiring, BM25 + vector RRF hybrid search, **hybrid strict ID + LoRA semantic verifier** + `insufficient_evidence` exhaustion, hard limits & 2× tool retries, local JSONL step tracing & replay, prompt-injection containment, PRD JSON schema validation, FastAPI lifecycle & human approval (`auto_executed: false`), Streamlit syntax/helpers, OTel collector, safe `flagd` injector, RCAEval converter, stratified 23/37 dataset splitter, runbook loader/indexer, bootstrap stats, ablations, matplotlib plotting, and verifier label parser.
+- **Trained & integrated (`LoRAVerifier` runtime smoke test 3/3 passed on GPU):** `Qwen/Qwen2.5-0.5B-Instruct` LoRA verifier (`41.78%` → **`95.07%`** accuracy, **`0.70%`** false-pass rate on 426 unseen *Train Ticket* pairs). Wired optionally into `agents/verifier_agent.py` via `ENABLE_LORA_VERIFIER=true`.
+- **Live 4-system Ollama benchmark completed (`qwen2.5:3b-instruct` + `nomic-embed-text`):** 14 diverse unseen *Train Ticket* cases (`plain_llm`, `vector_rag`, `graph_rag`, `multi_agent`) with bootstrap 95% CIs and PNG charts.
 
 ### What is UNTESTED / pending
-- **Live end-to-end 4-system Ollama benchmark** (requires `ollama pull nomic-embed-text` and running `eval/run_benchmark.py` on the real RCAEval cases); existing `results/comparison_table.csv` is still the old 2-case pre-fix run and **must not be cited on a resume**.
+- **Larger 60-case / 3-run benchmark with a stronger LLM** (e.g., 7B+ or API model) and adding `ts-train-service` to the topology map.
 - **Optional Qwen3.5-4B QLoRA scaling:** recipe provided in `ml/train_verifier_qwen35_4b_colab.py` for 16 GB+ Colab T4 GPUs.
 - **Live Neo4j & Docker Compose stack:** written and mock-tested, not started against a running Neo4j container (7.34 GB RAM laptop).
 - **Live browser click-through** of Streamlit against live Ollama.
+- **Production real-time features** (intentionally out of scope for v1): streaming alert ingestion webhooks, auth/RBAC, Postgres DB.
 
 ---
 

@@ -1,0 +1,19 @@
+{
+  "created_at": "2026-12-26T08:50:47Z",
+  "source": "phamquiluan/RCAEval (RE2-TT, unseen system, CC BY 4.0)",
+  "total_cases": 14,
+  "fault_cases": 12,
+  "healthy_cases": 2,
+  "fault_types": [
+    "cpu",
+    "delay",
+    "disk",
+    "loss",
+    "mem",
+    "socket"
+  ],
+  "per_fault": 2,
+  "max_metrics_per_case": 12,
+  "max_logs_per_case": 12,
+  "data_note": "metrics + logs are real; traces, deployments, and past_incidents are honestly marked unavailable."
+}
