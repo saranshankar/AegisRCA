@@ -292,4 +292,4 @@ Per-class test metrics (fine-tuned): `supported` F1 `98.23%`, `not_supported` F1
 
 - **Contributing:** Open an issue first for major changes. Branch from `master`, ensure `pytest -v` passes, never commit `.env` or ground-truth labels inside case files, and never weaken tests.
 - **License:** Not chosen yet — add a `LICENSE` file (e.g., MIT) before inviting external reuse. Separate licenses apply to RCAEval (CC BY 4.0) and downloaded models.
-- **Maintainer:** `<your-name>` · `<your-email-or-github-profile>`
+
